@@ -105,10 +105,12 @@ function home() {
   const S = sync.state;
   const needPay = !payKeysOf(d.settings).length && suggestPay(d);
   const used = s.total;
+  const rec = reconcile(d, U.month);
+  const cur = U.month === currentPeriod(d);
   const over = s.base > 0 && used > s.base;
   const hero =
     s.base > 0
-      ? `<div class="hero" data-act="detail"><div class="hero-top"><span class="hero-label">Reste ce mois</span>${ic('right')}</div><div class="hero-amt">${eur(s.rest)}</div><div class="hero-bar"><i style="width:${Math.max(0, Math.min(100, (used / s.base) * 100))}%${over ? ';background:var(--warn)' : ''}"></i></div><div class="hero-sub"><span>${eur(used)} utilisés</span><span>sur ${eur(s.base)}${s.fromSetting ? ' attendus' : ''}</span></div></div>`
+      ? `<div class="hero" data-act="detail"><div class="hero-top"><span class="hero-label">Reste ce mois</span>${ic('right')}</div><div class="hero-amt">${eur(s.rest)}</div><div class="hero-bar"><i style="width:${Math.max(0, Math.min(100, (used / s.base) * 100))}%${over ? ';background:var(--warn)' : ''}"></i></div><div class="hero-sub"><span>${eur(used)} utilisés</span><span>sur ${eur(s.base)}${s.fromSetting ? ' attendus' : ''}</span></div>${rec ? `<div class="hero-acc"><span>Sur ton compte${cur ? '' : ` au ${E(shortDay(rec.end))}`}</span><b>${eur2(rec.estimated)}</b></div><div class="hero-sub" style="margin-top:2px"><span>dont ${rec.opening < 0 ? '−' + eur(-rec.opening) : eur(rec.opening)} reportés du mois précédent</span></div>` : ''}</div>`
       : `<div class="banner" data-act="go" data-v="set">${ic('wallet')}<span class="grow">Renseigne tes revenus mensuels dans les réglages, ou importe ton salaire.</span>${ic('right')}</div>`;
   return `${monthBar(cycleRange(d))}
 ${!S.ref ? `<div class="banner" data-act="go" data-v="set">${ic('cloud')}<span class="grow">Choisis où enregistrer tes données (téléphone ou Google Drive)</span>${ic('right')}</div>` : S.status === 'error' ? `<div class="banner" data-act="go" data-v="set" style="color:var(--danger)">${ic('cloud')}<span class="grow">Synchronisation impossible : voir les réglages</span>${ic('right')}</div>` : ''}
@@ -232,16 +234,19 @@ function detailScreen() {
       : nBal > 1
         ? small('✓ Contrôle : les soldes de tes exports concordent avec les opérations importées.')
         : small('Le contrôle des soldes sera possible à partir du 2e import.');
+  // Du solde de début de mois (connu grâce aux soldes de l'export) au solde du compte : le reste du mois ne
+  // mesure que ce mois-ci, le report explique la différence avec ce qu'affiche la banque.
   const compare = rec
-    ? `<div class="card"><b>Pour comparer avec ta banque</b>
-${rec.pendingIn ? line(`Solde du compte au ${E(longDay(rec.end))}`, eur2(rec.closing)) + line('Opérations en attente', sg(rec.pendingIn)) + `<div class="sep" style="margin:4px 0"></div>` + line('Solde estimé', eur2(rec.estimated), { b: 1 }) : line(`Solde du compte au ${E(longDay(rec.end))}`, eur2(rec.estimated), { b: 1 })}
-${small('À comparer avec le solde affiché par ta banque.')}
-${line(`Solde la veille du début du mois (${E(longDay(rec.openingDay))})`, sg(-rec.opening))}
-${Math.abs(rec.elsewhere) > 0.004 ? line('Opérations de la période comptées dans un autre mois', sg(-rec.elsewhere)) + small('Par exemple ton virement d’épargne de clôture.') : ''}
-${Math.abs(rec.brought) > 0.004 ? line('Opérations d’autres dates comptées ici', sg(rec.brought)) : ''}
-${Math.abs(rec.cash) > 0.004 ? line('Opérations hors banque (espèces…)', sg(rec.cash)) : ''}
+    ? `<div class="card"><b>Du budget au solde de ton compte</b>
+${line(`Report : solde au ${E(longDay(rec.openingDay))}`, eur2(rec.opening))}
+${small('Ce qu’il y avait déjà sur le compte avant ce mois (lu dans tes exports).')}
+${line('Opérations de ce mois', sg(rec.sumOps))}
+${Math.abs(rec.elsewhere) > 0.004 ? line('Opérations de la période comptées dans un autre mois', sg(rec.elsewhere)) + small('Par exemple ton virement d’épargne de clôture.') : ''}
+${Math.abs(rec.brought) > 0.004 ? line('Opérations d’autres dates comptées ici', sg(-rec.brought)) : ''}
+${Math.abs(rec.cash) > 0.004 ? line('Opérations hors banque (espèces…)', sg(-rec.cash)) : ''}
 <div class="sep" style="margin:4px 0"></div>
-${line('Somme des opérations de ce mois', sg(rec.sumOps), { b: 1 })}
+${rec.pendingIn ? line(`Solde du compte au ${E(longDay(rec.end))}`, eur2(rec.closing)) + line('Saisies en attente de la banque', sg(rec.pendingIn)) + line('Solde estimé', eur2(rec.estimated), { b: 1 }) : line(`Solde du compte au ${E(longDay(rec.end))}`, eur2(rec.estimated), { b: 1 })}
+${small('À comparer avec le solde affiché par ta banque.')}
 ${control}
 </div>`
     : `<div class="card"><b>Pour comparer avec ta banque</b>

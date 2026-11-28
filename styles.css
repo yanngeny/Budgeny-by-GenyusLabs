@@ -137,3 +137,5 @@ label.chk input{width:20px;height:20px;accent-color:var(--brand)}
 .t3-x{font-size:11px;color:var(--muted);min-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .banner.todo{background:var(--pill-warn);border-color:transparent}
 .banner .dot{width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none}
+.hero-acc{display:flex;justify-content:space-between;align-items:baseline;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.14);font-size:14px;color:var(--hero-muted);position:relative;z-index:1}
+.hero-acc b{color:var(--hero-text);font-size:16px}
