@@ -105,12 +105,12 @@ function home() {
   const S = sync.state;
   const needPay = !payKeysOf(d.settings).length && suggestPay(d);
   const used = s.total;
-  const rec = reconcile(d, U.month);
-  const cur = U.month === currentPeriod(d);
+  // Solde certain : celui du dernier export Boursorama, tel quel (aucun calcul de l'appli)
+  const bank = accountBalance(d);
   const over = s.base > 0 && used > s.base;
   const hero =
     s.base > 0
-      ? `<div class="hero" data-act="detail"><div class="hero-top"><span class="hero-label">Reste ce mois</span>${ic('right')}</div><div class="hero-amt">${eur(s.rest)}</div><div class="hero-bar"><i style="width:${Math.max(0, Math.min(100, (used / s.base) * 100))}%${over ? ';background:var(--warn)' : ''}"></i></div><div class="hero-sub"><span>${eur(used)} utilisés</span><span>sur ${eur(s.base)}${s.fromSetting ? ' attendus' : ''}</span></div>${rec ? `<div class="hero-acc"><span>Sur ton compte${cur ? '' : ` au ${E(shortDay(rec.end))}`}</span><b>${eur2(rec.estimated)}</b></div><div class="hero-sub" style="margin-top:2px"><span>dont ${rec.opening < 0 ? '−' + eur(-rec.opening) : eur(rec.opening)} reportés du mois précédent</span></div>` : ''}</div>`
+      ? `<div class="hero" data-act="detail"><div class="hero-top"><span class="hero-label">Reste ce mois</span>${ic('right')}</div><div class="hero-amt">${eur(s.rest)}</div><div class="hero-bar"><i style="width:${Math.max(0, Math.min(100, (used / s.base) * 100))}%${over ? ';background:var(--warn)' : ''}"></i></div><div class="hero-sub"><span>${eur(used)} utilisés</span><span>sur ${eur(s.base)}${s.fromSetting ? ' attendus' : ''}</span></div>${bank ? `<div class="hero-acc"><span>Solde Boursorama au ${E(shortDay(bank.date))}</span><b>${eur2(bank.exportBalance)}</b></div>` : ''}</div>`
       : `<div class="banner" data-act="go" data-v="set">${ic('wallet')}<span class="grow">Renseigne tes revenus mensuels dans les réglages, ou importe ton salaire.</span>${ic('right')}</div>`;
   return `${monthBar(cycleRange(d))}
 ${!S.ref ? `<div class="banner" data-act="go" data-v="set">${ic('cloud')}<span class="grow">Choisis où enregistrer tes données (téléphone ou Google Drive)</span>${ic('right')}</div>` : S.status === 'error' ? `<div class="banner" data-act="go" data-v="set" style="color:var(--danger)">${ic('cloud')}<span class="grow">Synchronisation impossible : voir les réglages</span>${ic('right')}</div>` : ''}
