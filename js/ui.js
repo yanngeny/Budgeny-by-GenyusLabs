@@ -330,6 +330,40 @@ ${keys.length ? `<label class="chk" style="margin-top:10px"><input type="checkbo
 /* ---------- rendu ---------- */
 const NAV = [['home', 'home', 'Accueil'], ['ops', 'list', 'Opérations'], ['add'], ['hist', 'chart', 'Historique'], ['set', 'settings', 'Réglages']];
 
+// Fenêtre « mise à jour disponible » : affichée au démarrage quand GitHub a une version plus récente.
+function updPopup() {
+  const u = U.upd;
+  if (!U.updPopup || !u?.newer) return '';
+  return `<div class="modal-bg" data-act="updlater"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="updt" data-act="noop">
+<div class="opic" style="--c:#1D9E75">${ic('upload')}</div>
+<b id="updt" style="font-size:18px">Mise à jour disponible</b>
+<div class="sm">Budgeny ${E(u.version)} est sortie (tu as la ${E(VERSION)}). Le fichier s’ouvre dans ton navigateur : installe-le pour mettre l’appli à jour.</div>
+<button class="btn" data-act="getupd">Télécharger la mise à jour</button>
+<button class="chip" data-act="updlater">Plus tard</button>
+</div></div>`;
+}
+
+const UPD_SKIP = 'budgeny.upd.skip';
+// Vérification automatique au lancement de l'appli installée (pas de fenêtre deux fois pour la même version
+// si on a répondu « Plus tard » ; la vérification manuelle reste dans les réglages).
+async function autoCheckUpdate() {
+  if (!storage.isNative()) return;
+  try {
+    const u = await checkUpdate();
+    U.upd = { state: 'done', ...u };
+    let skip = null;
+    try {
+      skip = localStorage.getItem(UPD_SKIP);
+    } catch {
+      /* stockage indisponible */
+    }
+    if (u.newer && skip !== u.version) U.updPopup = true;
+    render();
+  } catch {
+    /* hors ligne ou GitHub injoignable : on réessaiera au prochain lancement */
+  }
+}
+
 function render() {
   const screens = { home, detail: detailScreen, add: addScreen, ops: opsScreen, edit: editScreen, import: importScreen, hist: histScreen, set: setScreen };
   const hideNav = U.tab === 'add' || U.tab === 'edit';
@@ -340,7 +374,7 @@ function render() {
     ? ''
     : `<div class="nav">${NAV.map((n) => (n.length === 1 ? `<button class="fab" data-act="go" data-v="add" aria-label="Ajouter">${ic('plus')}</button>` : `<button class="nb ${U.tab === n[0] || (U.tab === 'import' && n[0] === 'ops') || (U.tab === 'detail' && n[0] === 'home') ? 'on' : ''}" data-act="go" data-v="${n[0]}"><span class="nbi">${ic(n[1])}</span>${n[2]}</button>`)).join('')}</div>`;
   const keep = changed ? 0 : root.querySelector('.screen')?.scrollTop || 0;
-  root.innerHTML = `<div class="screen${changed ? ' anim' : ''}">${body}</div>${nav}${U.flash ? `<div class="toast">${E(U.flash)}</div>` : ''}`;
+  root.innerHTML = `<div class="screen${changed ? ' anim' : ''}">${body}</div>${nav}${U.flash ? `<div class="toast">${E(U.flash)}</div>` : ''}${updPopup()}`;
   const sc = root.querySelector('.screen');
   if (sc) sc.scrollTop = keep;
 }
@@ -500,7 +534,19 @@ const ACT = {
       U.upd = { state: 'error', msg: e.message || 'Vérification impossible' };
     }
   },
-  getupd: () => storage.openBrowser(U.upd.url, { fallback: true }).catch((e) => flash(`Ouverture impossible : ${e?.message || e}`)),
+  getupd: () => {
+    U.updPopup = false;
+    return storage.openBrowser(U.upd.url, { fallback: true }).catch((e) => flash(`Ouverture impossible : ${e?.message || e}`));
+  },
+  updlater: () => {
+    U.updPopup = false;
+    try {
+      localStorage.setItem(UPD_SKIP, U.upd?.version || '');
+    } catch {
+      /* stockage indisponible */
+    }
+  },
+  noop: () => {},
 };
 
 function onInput(el) {
@@ -563,6 +609,7 @@ export function goBack() {
 export function init(el) {
   root = el;
   U.month = currentPeriod(store.get()); // mois budgétaire en cours (en mode paye, il peut porter le nom du mois suivant)
+  setTimeout(autoCheckUpdate, 1500); // après l'affichage, pour ne pas ralentir le démarrage
   el.addEventListener('click', async (e) => {
     const a = e.target.closest('[data-act]');
     if (!a) return;
